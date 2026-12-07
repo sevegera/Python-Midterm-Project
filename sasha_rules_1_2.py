@@ -11,15 +11,13 @@ def choose_family():
         text = input("Сколько человек в семье? Введите число от 3 до 7: ").strip()
         if text == "":
             print("Пустой ввод. Введите число от 3 до 7.")
-            continue
-        try:
+        elif not text.isdigit():
+            print("Нужно целое положительное число. Попробуйте ещё раз.")
+        else:
             n = int(text)
-        except ValueError:
-            print("Нужно целое число. Попробуйте ещё раз.")
-            continue
-        if 3 <= n <= 7:
-            return n
-        print("Число должно быть от 3 до 7.")
+            if 3 <= n <= 7:
+                return n
+            print("Число должно быть от 3 до 7.")
 
 
 def start_game():
@@ -67,8 +65,6 @@ def sell_to_cover(state, need):
     Возвращает True, если после продажи денег хватает, иначе False.
     Эту функцию можно использовать и для продуктов, и для вечерних расходов."""
     deficit = need - state["money"]          # сколько рублей не хватает
-    if deficit <= 0:
-        return True
     price = state["price"]
     shares_needed = (deficit + price - 1) // price   # деление с округлением вверх
 
@@ -77,8 +73,8 @@ def sell_to_cover(state, need):
         return False
 
     print(f"Не хватает {deficit} руб. Можно продать {shares_needed} акц. по {price} руб.")
-    while True:
-        answer = input("Продать акции? (да/нет): ").strip().lower()
+    while True: # может продавать сколько угодно раз
+        answer = input("Продать акции? (да/нет): ").strip().lower() # игрок выбирает продать акции или нет через да/нет
         if answer == "да":
             state["shares"] = state["shares"] - shares_needed
             state["money"] = state["money"] + shares_needed * price
@@ -101,7 +97,7 @@ def morning_event(state, random_events=True):
     amount = EVENTS[name]
 
     if amount >= 0:
-        state["money"] = state["money"] + amount
+        state["money"] = state["money"] + amount # увеличиваем деньги на доход
         print(f"Утро: {name}. +{amount} руб.")
     else:
         cost = -amount
@@ -110,17 +106,11 @@ def morning_event(state, random_events=True):
             if not sell_to_cover(state, cost):
                 # Неоплаченный расход не вычитаем из денег, а запоминаем
                 state["lost"] = True
-                state["loss_reason"] = f"Не хватило денег на событие «{name}»"
+                state["loss_reason"] = f"Не хватило денег на событие «{name}»" 
                 state["unpaid"] = cost
-                return False
+                return False # проигрыш
         state["money"] = state["money"] - cost
 
-    state["history"].append(f"День {state['day']}: {name} ({amount:+} руб.)")
+    state["history"].append(f"День {state['day']}: {name} ({amount:+} руб.)") # добавляем событие в историю
     print(f"Денег после события: {state['money']} руб.")
-    return True
-
-
-# Пример запуска только этой части (в общем блокноте эти строки не нужны)
-if __name__ == "__main__":
-    game = start_game()
-    morning_event(game)
+    return True # игра продолжается
