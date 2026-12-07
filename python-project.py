@@ -65,6 +65,8 @@ def sell_to_cover(state, need):
     Возвращает True, если после продажи денег хватает, иначе False.
     Эту функцию можно использовать и для продуктов, и для вечерних расходов."""
     deficit = need - state["money"]          # сколько рублей не хватает
+    if deficit <= 0:                         # денег и так хватает — продавать не нужно
+        return True
     price = state["price"]
     shares_needed = (deficit + price - 1) // price   # деление с округлением вверх
 
@@ -73,7 +75,7 @@ def sell_to_cover(state, need):
         return False
 
     print(f"Не хватает {deficit} руб. Можно продать {shares_needed} акц. по {price} руб.")
-    while True: # может продавать сколько угодно раз
+    while True:  # переспрашиваем, пока не ответят «да» или «нет»
         answer = input("Продать акции? (да/нет): ").strip().lower() # игрок выбирает продать акции или нет через да/нет
         if answer == "да":
             state["shares"] = state["shares"] - shares_needed
