@@ -11,13 +11,15 @@ def choose_family():
         text = input("Сколько человек в семье? Введите число от 3 до 7: ").strip()
         if text == "":
             print("Пустой ввод. Введите число от 3 до 7.")
-        elif not text.isdigit():
-            print("Нужно целое положительное число. Попробуйте ещё раз.")
-        else:
+            continue
+        try:
             n = int(text)
-            if 3 <= n <= 7:
-                return n
-            print("Число должно быть от 3 до 7.")
+        except ValueError:
+            print("Нужно целое число. Попробуйте ещё раз.")
+            continue
+        if 3 <= n <= 7:
+            return n
+        print("Число должно быть от 3 до 7.")
 
 
 def start_game():
@@ -65,6 +67,8 @@ def sell_to_cover(state, need):
     Возвращает True, если после продажи денег хватает, иначе False.
     Эту функцию можно использовать и для продуктов, и для вечерних расходов."""
     deficit = need - state["money"]          # сколько рублей не хватает
+    if deficit <= 0:
+        return True
     price = state["price"]
     shares_needed = (deficit + price - 1) // price   # деление с округлением вверх
 
