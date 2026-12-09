@@ -33,6 +33,7 @@ def start_game():
         "day": 1,                  # номер текущего дня
         "days_completed": 0,
         "food_spent": 0,
+        "food_skips": 0,          # счетчик пропуска покупок еды
         "bills_paid": 0,
         "sell_count": 0,           # сколько раз продавали акции
         "buy_count": 0,            # сколько раз покупали акции
@@ -128,17 +129,105 @@ def pay_expense(state, amount, loss_reason):
     state["money"] -= amount
     return True
 
+# =====================================================================
+# Правило 3. Покупка продуктов в начале дня
+# =====================================================================
 
-def buy_food(state):
-    cost = 300 * state["N"]
-    if not pay_expense(state, cost, "Не оплачены продукты"):
+def buy_food(state, required=True):
+    cost = 300 * state['N']
+    if not pay_expense(state, cost, 'Не оплачены продукты', required=required):
         return False
     state["food_spent"] += cost
+    state["food_skips"] = 0
     state["history"].append(f"День {state['day']}: продукты — {cost} руб.")
     print(f"Куплены продукты на {cost} руб.")
     return True
 
+def food_choice(state):
+    cost = 300 * state["N"]
+    if state['food_skips'] >= 3:
+        print(f'Вы пропустили покупку еды три дня подряд, чтобы не умереть с голода вам нужно потратить на покупку еды {cost} рублей')
+        return buy_food(state)
 
+    while True:
+        answer = input(f'Купить продукты за {cost} рублей? (да/нет):')
+        if answer == 'да':
+            if buy_food(state, required=False):
+                return True
+            print("Покупка не состоялась. Сегодня её ещё можно пропустить.")
+            
+        elif answer == 'нет':
+            state['food_skips'] += 1
+            state["history"].append(f"День {state['day']}: покупка продуктов пропущена {state['food_skips']} раз")
+            return True
+            
+        else:
+            print('Введите "да" или "нет"')
+
+
+# =====================================================================
+# Правило 4. Операции с акциями
+# =====================================================================
+
+def share_price_change(state):
+    if state['day'] > 1:
+        volatility = random.randint(-9, 10)
+        state['price'] = max(1, state['price'] + volatility)
+    print(f"День {state['day']}. Цена акции: {state['price']} рублей")
+    
+
+def share_recieve_quantity():
+# вспомогательная функция для считывания следующей
+    while True:
+        quant_from_player = input('Количество акций').strip()
+        try:
+            quantity = int(quant_from_player)
+        except ValueError:
+            quantity = 0
+        if quantity > 0:
+            return quantity
+        print("Введите целое положительное количество акций")
+        
+def trade_stocks(state):
+# Список содержит только успешные биржевые сделки текущего дня.
+    daily_trades = []
+    price = state['price']
+    while len(daily_trades) < 10:
+        print(f'Цена: {price} руб. Деньги: {state['money']} рублей'
+              f'Акции: {state['shares']} шт. Сделки: {len(daily_trades)}/10')
+        action = input('Чтобы совершить действие введите соответсвующее число: 1 - купить, 2 - продать, 3 - закончить торги: ').strip()
+        if action == '3':
+            break
+        if action not in ('1', '2'):
+            print('Выберите 1, 2 или 3')
+            continue
+
+        quantity = share_recieve_quantity()
+        amount = quantity * price
+        if action == '1':
+            if amount > state['money']:
+                print('Недостаточно средств, операция отклонена')
+                continue
+            state['money'] -= amount
+            state['shares'] += quantity
+            state['buy_count'] += 1
+            operation = 'куплено'
+        else:
+            if quantity > state['shares']:
+                print('Недостаточно акций, операция отклонена')
+                continue
+            state['money'] += amount
+            state['shares'] -= quantity
+            state['sell_count'] += 1
+            operation = 'продано'
+
+        daily_trades.append(f'День {state['day']}: {operation} {quantity} акц. по {price} руб.')
+        print(f'{operation.capitalize()} {quantity} акций на сумму {amount} рублей')
+
+    state['history'].extend(daily_trades)
+    if len(daily_trades) == 10:
+        print('Лимит сделок на сегодня исчерпан')
+                             
 # =====================================================================
 # Правило 5. Обязательные расходы в конце дня
 # =====================================================================
@@ -234,13 +323,20 @@ def finish_game(state, reason):
         for entry in state["history"]:
             print(entry, file=file)
 
-
 def play_game(random_events=True):
     state = start_game()
-    print("В этой версии продукты покупаются ежедневно, торги пропускаются.")
-    while morning_event(state, random_events):
-        if not buy_food(state):
+
+    while True:
+        share_price_change(state)
+
+        if not morning_event(state, random_events):
             break
+
+        if not food_choice(state):
+            break
+
+        trade_stocks(state)
+
         if not end_day(state):
             break
 
