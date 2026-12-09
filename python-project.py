@@ -116,9 +116,11 @@ def morning_event(state, random_events=True):
 
 
 def pay_expense(state, amount, loss_reason):
+    # Если денег мало, sell_to_cover предлагает продать акции по текущей цене.
     if not sell_to_cover(state, amount):
         state["lost"] = True
         state["loss_reason"] = loss_reason
+        # Платёж не состоялся. Для отчёта сохраняем всю сумму счёта.
         state["unpaid"] = amount
         finish_game(state, loss_reason)
         return False
@@ -137,42 +139,58 @@ def buy_food(state):
     return True
 
 
+# =====================================================================
 # Правило 5. Обязательные расходы в конце дня
+# =====================================================================
+
 def pay_daily_expenses(state):
+    # Транспорт и связь оплачиваем за каждого члена семьи, интернет — один раз за семью.
     expenses = {
         "Транспорт": 100 * state["N"],
         "Мобильная связь": 20 * state["N"],
         "Домашний интернет": 30,
     }
     total = 0
+    # items() даёт название и сумму каждой статьи. Для трёх человек итог равен 300 + 60 + 30 = 390 руб.
     for name, amount in expenses.items():
         print(f"{name}: {amount} руб.")
         total += amount
 
     print(f"К оплате за день: {total} руб.")
+    # Передаём все три расхода одним платежом, чтобы при нехватке денег ничего не списалось частично.
     if not pay_expense(state, total, "Не оплачены обязательные расходы за день"):
         return False
+    # bills_paid накапливает сумму оплаченных счетов за всю партию, а history хранит записи по дням.
     state["bills_paid"] += total
     state["history"].append(f"День {state['day']}: обязательные расходы — {total} руб.")
     return True
 
 
+# =====================================================================
 # Правило 6. Итог дня и завершение игры
+# =====================================================================
+
 def end_day(state):
     if not pay_daily_expenses(state):
+        # При поражении pay_expense уже сохранила статистику. False останавливает игровой цикл.
         return False
 
+    # День засчитывается только после полной оплаты вечерних расходов.
     state["days_completed"] += 1
+    # Акции входят в капитал по сегодняшней цене. Потратить их стоимость можно только после продажи.
     capital = state["money"] + state["shares"] * state["price"]
     print(f"Итог дня {state['day']}. Деньги: {state['money']} руб. "
           f"Акции: {state['shares']} шт. по {state['price']} руб. Капитал: {capital} руб.")
     if state["days_completed"] == 30:
+        # После тридцатого оплаченного дня сразу подводим итоги.
         finish_game(state, "Прожиты все 30 дней")
         return False
 
+    # При ошибке ввода повторяется только вопрос: вечерние расходы уже оплачены.
     while True:
         answer = input("Перейти к следующему дню? (да/нет): ").strip().lower()
         if answer == "да":
+            # day указывает номер наступающего дня, days_completed хранит число уже прожитых.
             state["day"] += 1
             return True
         if answer == "нет":
@@ -183,6 +201,7 @@ def end_day(state):
 
 def finish_game(state, reason):
     shares_value = state["shares"] * state["price"]
+    # Для всех трёх исходов собираем один отчёт. В reason приходит причина завершения этой партии.
     statistics = {
         "Размер семьи": state["N"],
         "Начальный бюджет, руб.": state["start_money"],
@@ -199,15 +218,19 @@ def finish_game(state, reason):
         "Продаж акций": state["sell_count"],
     }
     if state["lost"]:
+        # Показываем неоплаченный счёт отдельно. Денежный остаток отражает только совершённые операции.
         statistics["Неоплаченное обязательство, руб."] = state["unpaid"]
 
     print("\nИтоги игры")
+    # Режим "w" создаёт файл или перезаписывает прошлый отчёт. В конце блока with файл закроется сам.
     with open("statistics.txt", "w", encoding="utf-8") as file:
+        # Из каждой пары в словаре получаем строку отчёта, например «Размер семьи: 3».
         for name, value in statistics.items():
             line = f"{name}: {value}"
             print(line)
-            print(line, file=file)
+            print(line, file=file)  # Та же строка сохраняется в отчёт.
         print("\nИстория операций", file=file)
+        # Сюда попадут и покупки или продажи, которые игрок успел совершить в незавершённый день.
         for entry in state["history"]:
             print(entry, file=file)
 
@@ -222,5 +245,6 @@ def play_game(random_events=True):
             break
 
 
+# При прямом запуске файла __name__ равно "__main__", поэтому игра начинается.
 if __name__ == "__main__":
     play_game()
