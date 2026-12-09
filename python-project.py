@@ -31,6 +31,9 @@ def start_game():
         "shares": 0,               # акций в начале нет
         "price": 100,              # начальная цена акции (часть про биржу может поменять)
         "day": 1,                  # номер текущего дня
+        "days_completed": 0,
+        "food_spent": 0,
+        "bills_paid": 0,
         "sell_count": 0,           # сколько раз продавали акции
         "buy_count": 0,            # сколько раз покупали акции
         "history": [],             # список: что происходило по дням
@@ -104,15 +107,120 @@ def morning_event(state, random_events=True):
     else:
         cost = -amount
         print(f"Утро: {name}. Расход {cost} руб.")
-        if state["money"] < cost:
-            if not sell_to_cover(state, cost):
-                # Неоплаченный расход не вычитаем из денег, а запоминаем
-                state["lost"] = True
-                state["loss_reason"] = f"Не хватило денег на событие «{name}»" 
-                state["unpaid"] = cost
-                return False # проигрыш
-        state["money"] = state["money"] - cost
+        if not pay_expense(state, cost, f"Не оплачено событие «{name}»"):
+            return False
 
     state["history"].append(f"День {state['day']}: {name} ({amount:+} руб.)") # добавляем событие в историю
     print(f"Денег после события: {state['money']} руб.")
     return True # игра продолжается
+
+
+def pay_expense(state, amount, loss_reason):
+    if not sell_to_cover(state, amount):
+        state["lost"] = True
+        state["loss_reason"] = loss_reason
+        state["unpaid"] = amount
+        finish_game(state, loss_reason)
+        return False
+
+    state["money"] -= amount
+    return True
+
+
+def buy_food(state):
+    cost = 300 * state["N"]
+    if not pay_expense(state, cost, "Не оплачены продукты"):
+        return False
+    state["food_spent"] += cost
+    state["history"].append(f"День {state['day']}: продукты — {cost} руб.")
+    print(f"Куплены продукты на {cost} руб.")
+    return True
+
+
+# Правило 5. Обязательные расходы в конце дня
+def pay_daily_expenses(state):
+    expenses = {
+        "Транспорт": 100 * state["N"],
+        "Мобильная связь": 20 * state["N"],
+        "Домашний интернет": 30,
+    }
+    total = 0
+    for name, amount in expenses.items():
+        print(f"{name}: {amount} руб.")
+        total += amount
+
+    print(f"К оплате за день: {total} руб.")
+    if not pay_expense(state, total, "Не оплачены обязательные расходы за день"):
+        return False
+    state["bills_paid"] += total
+    state["history"].append(f"День {state['day']}: обязательные расходы — {total} руб.")
+    return True
+
+
+# Правило 6. Итог дня и завершение игры
+def end_day(state):
+    if not pay_daily_expenses(state):
+        return False
+
+    state["days_completed"] += 1
+    capital = state["money"] + state["shares"] * state["price"]
+    print(f"Итог дня {state['day']}. Деньги: {state['money']} руб. "
+          f"Акции: {state['shares']} шт. по {state['price']} руб. Капитал: {capital} руб.")
+    if state["days_completed"] == 30:
+        finish_game(state, "Прожиты все 30 дней")
+        return False
+
+    while True:
+        answer = input("Перейти к следующему дню? (да/нет): ").strip().lower()
+        if answer == "да":
+            state["day"] += 1
+            return True
+        if answer == "нет":
+            finish_game(state, "Добровольный выход")
+            return False
+        print("Ответьте «да» или «нет».")
+
+
+def finish_game(state, reason):
+    shares_value = state["shares"] * state["price"]
+    statistics = {
+        "Размер семьи": state["N"],
+        "Начальный бюджет, руб.": state["start_money"],
+        "Полностью прожито дней": state["days_completed"],
+        "Причина завершения": reason,
+        "Денежный остаток, руб.": state["money"],
+        "Количество акций": state["shares"],
+        "Цена одной акции, руб.": state["price"],
+        "Стоимость всех акций, руб.": shares_value,
+        "Итоговый капитал, руб.": state["money"] + shares_value,
+        "Потрачено на продукты, руб.": state["food_spent"],
+        "Оплачено обязательных расходов, руб.": state["bills_paid"],
+        "Покупок акций": state["buy_count"],
+        "Продаж акций": state["sell_count"],
+    }
+    if state["lost"]:
+        statistics["Неоплаченное обязательство, руб."] = state["unpaid"]
+
+    print("\nИтоги игры")
+    with open("statistics.txt", "w", encoding="utf-8") as file:
+        for name, value in statistics.items():
+            line = f"{name}: {value}"
+            print(line)
+            print(line, file=file)
+        print("\nИстория операций", file=file)
+        for entry in state["history"]:
+            print(entry, file=file)
+
+
+def play_game(random_events=True):
+    state = start_game()
+    print("В этой версии продукты покупаются ежедневно, торги пропускаются.")
+    while morning_event(state, random_events):
+        if not buy_food(state):
+            break
+        if not end_day(state):
+            break
+
+
+if __name__ == "__main__":
+    play_game()
