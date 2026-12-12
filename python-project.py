@@ -116,9 +116,11 @@ def morning_event(state, random_events=True):
     return True # игра продолжается
 
 
-def pay_expense(state, amount, loss_reason):
+def pay_expense(state, amount, loss_reason, required=True):
     # Если денег мало, sell_to_cover предлагает продать акции по текущей цене.
     if not sell_to_cover(state, amount):
+        if not required:
+            return False
         state["lost"] = True
         state["loss_reason"] = loss_reason
         # Платёж не состоялся. Для отчёта сохраняем всю сумму счёта.
@@ -193,8 +195,8 @@ def trade_stocks(state):
     daily_trades = []
     price = state['price']
     while len(daily_trades) < 10:
-        print(f'Цена: {price} руб. Деньги: {state['money']} рублей'
-              f'Акции: {state['shares']} шт. Сделки: {len(daily_trades)}/10')
+        print(f"Цена: {price} руб. Деньги: {state['money']} рублей. "
+              f"Акции: {state['shares']} шт. Сделки: {len(daily_trades)}/10")
         action = input('Чтобы совершить действие введите соответсвующее число: 1 - купить, 2 - продать, 3 - закончить торги: ').strip()
         if action == '3':
             break
@@ -221,7 +223,7 @@ def trade_stocks(state):
             state['sell_count'] += 1
             operation = 'продано'
 
-        daily_trades.append(f'День {state['day']}: {operation} {quantity} акц. по {price} руб.')
+        daily_trades.append(f"День {state['day']}: {operation} {quantity} акц. по {price} руб.")
         print(f'{operation.capitalize()} {quantity} акций на сумму {amount} рублей')
 
     state['history'].extend(daily_trades)
