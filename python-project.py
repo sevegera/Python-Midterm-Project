@@ -163,14 +163,15 @@ def buy_food(state, required=True):
     state["announce"](f"Куплены продукты на {cost} руб.")
     return True
 
-def food_choice(state):
+def food_choice(state, ask_food=None):
     cost = 300 * state["N"]
     if state['food_skips'] >= 3:
         print(f'Вы пропустили покупку еды три дня подряд, чтобы не умереть с голода вам нужно потратить на покупку еды {cost} рублей')
         return buy_food(state)
 
+    ask_food = ask_food or input
     while True:
-        answer = input(f'Купить продукты за {cost} рублей? (да/нет): ').strip().lower()
+        answer = ask_food(f'Купить продукты за {cost} рублей? (да/нет): ').strip().lower()
         if answer == 'да':
             if buy_food(state, required=False):
                 return True
