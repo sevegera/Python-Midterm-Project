@@ -228,7 +228,7 @@ def trade_stocks(state):
     while len(daily_trades) < 10:
         print(f"Цена: {price} руб. Деньги: {state['money']} рублей. "
               f"Акции: {state['shares']} шт. Сделки: {len(daily_trades)}/10")
-        action = input('Чтобы совершить действие введите соответсвующее число: 1 - купить, 2 - продать, 3 - закончить торги: ').strip()
+        action = input('Чтобы совершить действие введите соответствующее число: 1 - купить, 2 - продать, 3 - закончить торги: ').strip()
         if action == '3':
             break
         if action not in ('1', '2'):
